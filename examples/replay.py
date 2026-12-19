@@ -7,6 +7,8 @@ import subprocess
 import sys
 from time import perf_counter_ns
 
+from pa.io import read_request
+
 DATA = Path("examples/replay-data")
 
 
@@ -62,33 +64,92 @@ def minutes(values):
     return {"sum": sum(timed) if timed else None, "missing": len(values) - len(timed)}
 
 
+def validate(case, path, tasks):
+    if not isinstance(case, dict):
+        return "invalid_labels"
+    if case.get("synthetic") is not True:
+        return "not_synthetic"
+    if case.get("redacted") is not True:
+        return "not_redacted"
+    request = read_request(path)
+    if request["domain"] != "personal":
+        return "wrong_domain"
+    if request["task_id"] in tasks:
+        return "duplicate_task"
+    if any(case[k] != request[k] for k in ("task_id", "revision")):
+        return "version_mismatch"
+    labels = case.get("labels")
+    if not isinstance(labels, list) or not all(isinstance(row, dict) for row in labels):
+        return "invalid_labels"
+    keys = {(req["id"], req["acceptance"]) for req in request["requirements"]}
+    keys.update(tuple(key) for key in case.get("semantic_only", []))
+    if len(labels) != len(keys) or {(r.get("requirement"), r.get("acceptance")) for r in labels} != keys:
+        return "invalid_labels"
+    evidence = {item["id"] for item in request["evidence"]}
+    for row in labels:
+        if (not row.get("severity") or row.get("verdict") not in ("pass", "fail", "unknown")
+                or row.get("gap", "") not in (None, "missing", "mismatch", "conflict")
+                or not isinstance(row.get("refs"), list) or not set(row["refs"]) <= evidence
+                or not (row["refs"] or row.get("missing"))):
+            return "invalid_labels"
+    for value in [case.get("blind_minutes"), *(row.get("review_minutes") for row in labels)]:
+        if value is not None and (type(value) not in (int, float) or value < 0):
+            return "invalid_time"
+
+
 def replay():
-    manifest = json.loads((DATA / "labels.json").read_bytes())
+    report = {
+        "baseline": {"status": "真实基线未完成", "valid": 0, "needed": 10, "reason": "synthetic_only"},
+        "synthetic_valid": 0,
+    }
+    try:
+        manifest = read_request(DATA / "labels.json")
+        if manifest["domain"] != "personal" or manifest["sample_version"] != 1 or manifest["label_version"] != 1:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OSError):
+        return {**report, "rejected": {"manifest": "invalid_manifest"}}
+    rejected = {}
+    tasks = set()
     samples = []
     counts = Counter()
     for sample_id in ("S1", "S2"):
         path = DATA / f"{sample_id}.json"
-        case = manifest[sample_id]
-        labels = case["labels"]
-        first, ms1 = run_check(path, labels)
-        second, ms2 = run_check(path, labels)
+        try:
+            case = manifest.get(sample_id)
+            reason = validate(case, path, tasks)
+            if reason:
+                rejected[sample_id] = reason
+                continue
+            labels = case["labels"]
+            first, ms1 = run_check(path, labels)
+            second, ms2 = run_check(path, labels)
+        except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+            rejected[sample_id] = "invalid_sample"
+            continue
         if first != second:
-            raise ValueError("inconsistent")
+            rejected[sample_id] = "inconsistent"
+            continue
         counts.update(first["counts"])
+        tasks.add(case["task_id"])
         samples.append({"sample_id": sample_id, "rule_ms": [ms1, ms2],
-                        "blind_minutes": case["blind_minutes"], **first})
+                        "blind_minutes": case.get("blind_minutes"), **first})
+    report["synthetic_valid"] = len(samples)
+    if rejected:
+        return {**report, "rejected": rejected}
     return {
-        "baseline": {"status": "真实基线未完成", "valid": 0, "needed": 10, "reason": "synthetic_only"},
+        **report,
         "sample_version": manifest["sample_version"], "label_version": manifest["label_version"],
-        "consistent": True, "synthetic_valid": len(samples), "samples": samples,
+        "consistent": True, "samples": samples,
         "counts": counts, "rates": rates(counts),
         "rule_ms": [sum(run) for run in zip(*(s["rule_ms"] for s in samples))],
         "blind_minutes": minutes([s["blind_minutes"] for s in samples]),
-        "review_minutes": minutes([row["expected"]["review_minutes"]
+        "review_minutes": minutes([row["expected"].get("review_minutes")
                                    for s in samples for row in s["items"]]),
     }
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    print(json.dumps(replay(), ensure_ascii=False, indent=2))
+    result = replay()
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    sys.exit(3 if "rejected" in result else 0)

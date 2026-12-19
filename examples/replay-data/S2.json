@@ -5,6 +5,7 @@
      "ref": "artifact:export", "expected": 12}
   ],
   "evidence": [
-    {"id": "E1", "revision": "v1", "ref": "artifact:export", "kind": "row_count", "value": 10}
+    {"id": "E1", "revision": "v1", "ref": "artifact:export", "kind": "row_count", "value": 10},
+    {"id": "E2", "revision": "v1", "ref": "artifact:export", "kind": "row_count", "value": 12}
   ]
 }

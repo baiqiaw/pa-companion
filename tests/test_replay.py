@@ -66,7 +66,7 @@ class Replay(unittest.TestCase):
         self.assertEqual(report["baseline"]["valid"], 0)
         self.assertEqual(report["baseline"]["needed"], 10)
         self.assertTrue(report["consistent"])
-        self.assertEqual(report["review_minutes"], {"sum": None, "missing": 3})
+        self.assertEqual(report["review_minutes"], {"sum": None, "missing": 5})
         first = report["samples"][0]
         self.assertEqual(first["sample_id"], "S1")
         self.assertEqual(len(first["rule_ms"]), 2)
@@ -74,6 +74,9 @@ class Replay(unittest.TestCase):
         row = first["items"][0]
         self.assertEqual(row["actual"][0]["verdict"], "pass")
         self.assertEqual(row["actual"][0]["refs"], ["E1"])
+        self.assertEqual([item["actual"][0]["gap"] for item in first["items"][:-1]],
+                         [None, "missing", "mismatch"])
+        self.assertEqual(report["samples"][1]["items"][0]["actual"][0]["gap"], "conflict")
         self.assertEqual(first["items"][-1]["actual"], [])
         self.assertEqual(first["items"][-1]["result"], ["fn", "unknown"])
 
@@ -82,8 +85,41 @@ class Replay(unittest.TestCase):
         self.manifest["S1"]["blind_minutes"] = 3
         report = self.replay()
         self.assertEqual(report["synthetic_valid"], 2)
-        self.assertEqual(report["rates"], {"fp": "0/1", "fn": "1/2", "unknown": "1/3"})
-        self.assertEqual(report["review_minutes"], {"sum": 1.5, "missing": 2})
+        self.assertEqual(report["rates"], {"fp": "0/3", "fn": "1/4", "unknown": "1/5"})
+        self.assertEqual(report["review_minutes"], {"sum": 1.5, "missing": 4})
         self.assertEqual(report["blind_minutes"], {"sum": 3, "missing": 1})
         self.assertEqual(report["rule_ms"], [sum(pair) for pair in zip(
             *(sample["rule_ms"] for sample in report["samples"]))])
+
+    def test_refuse_ineligible_samples_without_printing_their_contents(self):
+        for change, reason in [
+            ({"synthetic": False}, "not_synthetic"),
+            ({"redacted": False}, "not_redacted"),
+            ({"labels": []}, "invalid_labels"),
+            ({"revision": "wrong"}, "version_mismatch"),
+        ]:
+            with self.subTest(reason=reason):
+                original = self.manifest["S1"]
+                self.manifest["S1"] = {**original, **change, "note": "SENSITIVE"}
+                report = self.replay(code=3)
+                self.assertNotIn("SENSITIVE", str(report))
+                self.assertEqual(report["rejected"], {"S1": reason})
+                self.assertEqual(report["synthetic_valid"], 1)
+                self.assertEqual(report["baseline"]["needed"], 10)
+                self.assertNotIn("rates", report)
+                self.manifest["S1"] = original
+
+    def test_duplicate_task_is_never_counted_twice(self):
+        self.manifest["S2"] = self.manifest["S1"]
+        shutil.copyfile(self.data / "S1.json", self.data / "S2.json")
+        report = self.replay(code=3)
+        self.assertEqual(report["synthetic_valid"], 1)
+        self.assertEqual(report["rejected"], {"S2": "duplicate_task"})
+
+    def test_incomplete_labels_cannot_hide_omissions(self):
+        labels = self.manifest["S1"]["labels"]
+        for broken in (labels[:-1], [dict(labels[0], severity=None), *labels[1:]],
+                       [dict(labels[0], refs=["E99"]), *labels[1:]]):
+            with self.subTest(labels=broken):
+                self.manifest["S1"]["labels"] = broken
+                self.assertEqual(self.replay(code=3)["rejected"], {"S1": "invalid_labels"})
