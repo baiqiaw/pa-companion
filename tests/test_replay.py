@@ -80,6 +80,24 @@ class Replay(unittest.TestCase):
         self.assertEqual(first["items"][-1]["actual"], [])
         self.assertEqual(first["items"][-1]["result"], ["fn", "unknown"])
 
+    def test_missing_evidence_must_match_the_target_not_just_the_file(self):
+        self.manifest["S1"]["labels"][1]["missing"] = {
+            "ref": "artifact:export", "check": "cell_equals", "cell": "C2"
+        }
+        report = self.replay()
+        row = report["samples"][0]["items"][1]
+        self.assertEqual(row["result"], ["fp", "fn"])
+        self.assertEqual(row["actual"][0]["missing"]["cell"], "B2")
+
+    def test_omitted_acceptance_defaults_to_requirement_id(self):
+        path = self.data / "S2.json"
+        sample = json.loads(path.read_bytes())
+        del sample["requirements"][0]["acceptance"]
+        path.write_text(json.dumps(sample), encoding="utf-8")
+        self.manifest["S2"]["labels"][0]["acceptance"] = "Q1"
+        row = self.replay()["samples"][1]["items"][0]
+        self.assertEqual(row["result"], ["tp"])
+
     def test_pool_items_across_samples_and_report_missing_time_separately(self):
         self.manifest["S1"]["labels"][0]["review_minutes"] = 1.5
         self.manifest["S1"]["blind_minutes"] = 3

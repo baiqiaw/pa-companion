@@ -13,6 +13,8 @@ python -m unittest tests.test_replay
 
 ## 如何读报告
 
+标注第 2 版用 `missing` 对象描述缺失的读数。按工件 `ref`、规则 `check` 和原要求明确的位置（`cell` 或 `column`）精确匹配。即使引用同一份文件存在记录，要求回读 B2 却提示回读 C2 也计一次误报和一次漏报。
+
 按 `sample_id`、`requirement`、`acceptance` 查看 `expected`、`actual` 与 `result`。每项最多标一个缺口。同一项中缺口与引用集合相同的提示只计一次。两次逐项结果与计数一致时仅展示一份，`rule_ms` 按轮分别列出进程启动至结束耗时和跨例合计。人工核对 `review_minutes` 与盲标 `blind_minutes` 分开汇总，`missing` 为缺测数，全部缺测时 `sum` 为 `null`。
 
 | 样本 | 可检查的结果 |

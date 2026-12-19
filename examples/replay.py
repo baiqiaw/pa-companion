@@ -7,6 +7,7 @@ import subprocess
 import sys
 from time import perf_counter_ns
 
+from pa.check import requirement_key
 from pa.io import read_request
 
 DATA = Path("examples/replay-data")
@@ -23,6 +24,11 @@ def rates(counts):
     }
 
 
+def hint_key(item):
+    target = item.get("missing", {}) if item["gap"] == "missing" else {}
+    return item["gap"], frozenset(item["refs"]), frozenset(target.items())
+
+
 def score(labels, items):
     """Compare one sample's labels and check items, with one gap per acceptance."""
     by_key = defaultdict(list)
@@ -36,8 +42,8 @@ def score(labels, items):
     rows = []
     for label in labels:
         actual = by_key[label["requirement"], label["acceptance"]]
-        hints = {(item["gap"], frozenset(item["refs"])) for item in actual if item["gap"]}
-        match = (label["gap"], frozenset(label["refs"])) in hints
+        hints = {hint_key(item) for item in actual if item["gap"]}
+        match = hint_key(label) in hints
         result = ["tp"] if match else []
         result.extend(["fp"] * (len(hints) - int(match)))
         if label["gap"] and not match:
@@ -81,7 +87,7 @@ def validate(case, path, tasks):
     labels = case.get("labels")
     if not isinstance(labels, list) or not all(isinstance(row, dict) for row in labels):
         return "invalid_labels"
-    keys = {(req["id"], req["acceptance"]) for req in request["requirements"]}
+    keys = {requirement_key(req) for req in request["requirements"]}
     keys.update(tuple(key) for key in case.get("semantic_only", []))
     if len(labels) != len(keys) or {(r.get("requirement"), r.get("acceptance")) for r in labels} != keys:
         return "invalid_labels"
@@ -89,6 +95,7 @@ def validate(case, path, tasks):
     for row in labels:
         if (not row.get("severity") or row.get("verdict") not in ("pass", "fail", "unknown")
                 or row.get("gap", "") not in (None, "missing", "mismatch", "conflict")
+                or (row["gap"] == "missing" and not isinstance(row.get("missing"), dict))
                 or not isinstance(row.get("refs"), list) or not set(row["refs"]) <= evidence
                 or not (row["refs"] or row.get("missing"))):
             return "invalid_labels"
@@ -104,7 +111,7 @@ def replay():
     }
     try:
         manifest = read_request(DATA / "labels.json")
-        if manifest["domain"] != "personal" or manifest["sample_version"] != 1 or manifest["label_version"] != 1:
+        if manifest["domain"] != "personal" or manifest["sample_version"] != 1 or manifest["label_version"] != 2:
             raise ValueError
     except (KeyError, TypeError, ValueError, OSError):
         return {**report, "rejected": {"manifest": "invalid_manifest"}}

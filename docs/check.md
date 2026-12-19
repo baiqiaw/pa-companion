@@ -26,6 +26,8 @@ python -m pa check --input examples/check.json --json
 
 ## 读报告
 
+缺少读数时，`missing` 对象标明需要回读的 `ref`、`check` 和相应的 `cell` 或 `column`。
+
 `items` 按输入顺序列出 `requirement`、`acceptance`、`text`、位置 `location`、证据编号 `refs`、判定 `verdict`、理由 `reason` 和核查动作 `next`。沿编号回查原始记录。完全相同为 `pass`，实测不符为 `fail`（`gap=mismatch`），缺少读数或同版读数相互冲突为 `unknown`（`missing` 或 `conflict`）。不从原文推断额外验收项。
 
 退出码只表示处理情况。完整处理返回 `complete / 0`，含未查范围时返回 `partial / 2` 并保留已核实结果。输入损坏、版本不支持或越界返回 `rejected / 3`，不含业务结论。诊断写到标准错误流。

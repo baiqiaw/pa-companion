@@ -3,6 +3,10 @@ import re
 from .io import Invalid, field
 
 
+def requirement_key(req):
+    return req["id"], req.get("acceptance", req["id"])
+
+
 def _validate_records(request, key):
     requirements = key == "requirements"
     records = field(request, key, kind=list)
@@ -14,8 +18,9 @@ def _validate_records(request, key):
         ident = field(record, "id", path)
         if requirements:
             field(record, "text", path)
-            acceptance = field(record, "acceptance", path) if "acceptance" in record else ident
-            ident = (ident, acceptance)
+            if "acceptance" in record:
+                field(record, "acceptance", path)
+            ident = requirement_key(record)
             if any(k in record and record[k] != request[k] for k in ("task_id", "revision")):
                 raise Invalid(f"{path} 与任务或版本不一致")
             kind = field(record, "check", path)
@@ -76,7 +81,7 @@ def check(request):
     evidence = _validate_records(request, "evidence")
     items = []
     for req in _validate_records(request, "requirements"):
-        requirement = req["id"]
+        requirement, acceptance = requirement_key(req)
         ref = req.get("ref", "artifact:export")
         target = f"{req['column']}列筛选条件" if "column" in req else req.get("cell", "行数")
         current = [e for e in evidence if e.get("task_id", task) == task
@@ -94,12 +99,16 @@ def check(request):
             reason = f"缺少 {target} 实测值"
             action = f"请回读本版 {ref} 的 {target}"
             readings = [e for e in current if e["kind"] in ("file_exists", "claim")]
-        items.append({
-            "requirement": requirement, "acceptance": req.get("acceptance", requirement),
+        item = {
+            "requirement": requirement, "acceptance": acceptance,
             "text": req["text"], "location": f"{ref} {target}",
             "refs": [e["id"] for e in readings], "verdict": verdict, "reason": reason,
             "next": action, "gap": gap,
-        })
+        }
+        if gap == "missing":
+            item["missing"] = {"ref": ref, "check": req["check"],
+                               **{k: req[k] for k in ("cell", "column") if k in req}}
+        items.append(item)
     return {
         "task_id": task, "revision": request["revision"], "items": items,
         "status": "partial" if uncovered else "complete", "uncovered": uncovered,
