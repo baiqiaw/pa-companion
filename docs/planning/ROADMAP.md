@@ -15,18 +15,18 @@
 
 ## 十张独立工单
 
-| 编号 | 依赖 | 可验收的交付 |
-|---|---|---|
-| [01](backlog/01.md) | 无 | 给出原要求、回读证据，区分未验证和验证失败 |
-| [02](backlog/02.md) | 01 | 十条脱敏历史盲测及误报、漏报、耗时基线 |
-| [03](backlog/03.md) | 02 | 允许一个模型查找语义缺口，输出可核对的引用 |
-| [04](backlog/04.md) | 03 | 两家厂商按能力、质量和预算选用，模拟限流回退 |
-| [05](backlog/05.md) | 01 | CLI 与 MCP 复用同一检查，跨宿主复现实验 |
-| [06](backlog/06.md) | 01 | 用本地快照定位飞书与 Gitea 的状态冲突 |
-| [07](backlog/07.md) | 06 | 在一个授权项目验证完整字段、实时状态和覆盖范围 |
-| [08](backlog/08.md) | 07 | 现有调度器生成本机变化摘要，支持暂缓和撤销 |
-| [09](backlog/09.md) | 01 | 按日期和来源检索决定与承诺，能纠正历史误读 |
-| [10](backlog/10.md) | 08、09 | 每周最多三条机会，低收益暂停 |
+| 设计稿 | GitHub Issue | 依赖 | 可验收的交付 |
+|---|---|---|---|
+| [01](backlog/01.md) | [#1](https://github.com/baiqiaw/pa-companion/issues/1) | 无 | 给出原要求、回读证据，区分未验证和验证失败 |
+| [02](backlog/02.md) | [#2](https://github.com/baiqiaw/pa-companion/issues/2) | 01 | 十条脱敏历史盲测及误报、漏报、耗时基线 |
+| [03](backlog/03.md) | [#3](https://github.com/baiqiaw/pa-companion/issues/3) | 02 | 允许一个模型查找语义缺口，输出可核对的引用 |
+| [04](backlog/04.md) | [#4](https://github.com/baiqiaw/pa-companion/issues/4) | 03 | 两家厂商按能力、质量和预算选用，模拟限流回退 |
+| [05](backlog/05.md) | [#5](https://github.com/baiqiaw/pa-companion/issues/5) | 01 | CLI 与 MCP 复用同一检查，跨宿主复现实验 |
+| [06](backlog/06.md) | [#6](https://github.com/baiqiaw/pa-companion/issues/6) | 01 | 用本地快照定位飞书与 Gitea 的状态冲突 |
+| [07](backlog/07.md) | [#7](https://github.com/baiqiaw/pa-companion/issues/7) | 06 | 在一个授权项目验证完整字段、实时状态和覆盖范围 |
+| [08](backlog/08.md) | [#8](https://github.com/baiqiaw/pa-companion/issues/8) | 07 | 现有调度器生成本机变化摘要，支持暂缓和撤销 |
+| [09](backlog/09.md) | [#9](https://github.com/baiqiaw/pa-companion/issues/9) | 01 | 按日期和来源检索决定与承诺，能纠正历史误读 |
+| [10](backlog/10.md) | [#10](https://github.com/baiqiaw/pa-companion/issues/10) | 08、09 | 每周最多三条机会，低收益暂停 |
 
 ## I1 怎么验收（待评审）
 
@@ -49,4 +49,6 @@
 
 ## 待评审项
 
-建议以 CLI / JSON 的外部结果为主要验收入口，MCP 复用同一组样例。评审重点为 I1 范围、各票的粒度和依赖，以及是否需要合并或拆分。确认后再为新仓绑定跟踪器、按依赖顺序发布。当前无远端工单号。
+建议以 CLI / JSON 的外部结果为主要验收入口，MCP 复用同一组样例。评审重点为 I1 范围、各票的粒度和依赖，以及是否需要合并或拆分。
+
+2026-12-19，十张工单已迁移到 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues)。上表保留迁移时的设计稿，后续讨论、验收和状态更新见各 Issue。按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看迭代进度。

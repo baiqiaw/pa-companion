@@ -4,6 +4,8 @@
 
 **2026-12-18 · 方案评审版**　已有规格、十张工单和离线路由演算。业务 CLI、MCP、外部模型及数据源接入均为计划项。
 
+在 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues) 跟踪评审与验收进度，按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看四次迭代。第一步是 [#1 离线核验任务收尾证据](https://github.com/baiqiaw/pa-companion/issues/1)。
+
 ## 第一个可交付版本
 
 用户说“导出的表要保留筛选条件，中文不能乱码”。现有测试只证明“文件生成成功”。工具应指出缺少筛选结果和中文回读两项证据，给出最小补验动作。随后把交付对应的里程碑与工单对照，找出被提前勾完的工作。第一版只按明确列出的验收项核对，自动从自然语言提取遗漏放在第二次迭代。两项基础检查应当在离线、无模型、无 EA 的环境通过。
