@@ -2,11 +2,14 @@ import argparse
 import json
 import sys
 
-from . import check
+from . import check, reconcile
 from .io import Invalid, read_request
 
 
-COMMANDS = {"check": (check.check, check.summary)}
+COMMANDS = {
+    "check": (check.check, check.summary),
+    "reconcile": (reconcile.reconcile, reconcile.summary),
+}
 
 
 class Parser(argparse.ArgumentParser):
