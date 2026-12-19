@@ -1,20 +1,64 @@
 import json
+import os
+import stat
 from pathlib import Path
 
 
 class Invalid(ValueError):
-    pass
+    """Only use static diagnostics and schema paths, never input values."""
 
 
 def field(obj, key, path="", kind=str):
+    if not isinstance(obj, dict):
+        raise Invalid(f"{path} 应为对象")
     value = obj.get(key)
     if type(value) is not kind or (kind is str and not value.strip()):
-        raise Invalid(f"{path}.{key}".lstrip("."))
+        raise Invalid(f"缺少字段或格式错误：{path + '.' if path else ''}{key}")
     return value
 
 
+def _check_domain(value, domain):
+    if isinstance(value, dict):
+        if value.get("domain", domain) != domain:
+            raise Invalid("输入包含其他域的记录")
+        value = value.values()
+    elif not isinstance(value, list):
+        return
+    for child in value:
+        _check_domain(child, domain)
+
+
+def local_file(filename):
+    root = Path.cwd()
+    path = Path(filename)
+    if path.anchor:
+        if not path.is_relative_to(root):
+            raise Invalid("输入路径越界")
+        path = path.relative_to(root)
+    current = root
+    for name in path.parts:
+        if name == ".." or (os.name == "nt" and (":" in name or name.endswith((" ", ".")))):
+            raise Invalid("输入路径越界")
+        current /= name
+        info = current.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise Invalid("输入路径包含链接或重解析点")
+    if not current.is_file():
+        raise Invalid("需要普通文件")
+    return current
+
+
 def read_request(filename):
-    request = json.loads(Path(filename).read_text(encoding="utf-8"))
-    field(request, "version", kind=int)
-    field(request, "domain")
+    try:
+        request = json.loads(local_file(filename).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise Invalid(f"JSON 解析失败，行 {exc.lineno} 列 {exc.colno}") from None
+    except (OSError, UnicodeError):
+        raise Invalid("无法读取 UTF-8 输入文件") from None
+    if not isinstance(request, dict) or field(request, "version", kind=int) != 1:
+        raise Invalid("请求格式或 version 不受支持")
+    domain = field(request, "domain")
+    if domain not in ("personal", "company"):
+        raise Invalid("domain 不受支持")
+    _check_domain(request, domain)
     return request

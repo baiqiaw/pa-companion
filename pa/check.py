@@ -1,19 +1,100 @@
-from .io import field
+import re
+
+from .io import Invalid, field
+
+
+def _validate_records(request, key):
+    requirements = key == "requirements"
+    records = field(request, key, kind=list)
+    if requirements and not records:
+        raise Invalid("requirements 不能为空")
+    seen = set()
+    for i, record in enumerate(records):
+        path = f"{key}[{i}]"
+        ident = field(record, "id", path)
+        if requirements:
+            field(record, "text", path)
+            acceptance = field(record, "acceptance", path) if "acceptance" in record else ident
+            ident = (ident, acceptance)
+            if any(k in record and record[k] != request[k] for k in ("task_id", "revision")):
+                raise Invalid(f"{path} 与任务或版本不一致")
+            kind = field(record, "check", path)
+            value = "expected"
+            ref = record.get("ref", "artifact:export")
+        else:
+            field(record, "revision", path)
+            if "task_id" in record:
+                field(record, "task_id", path)
+            kind = field(record, "kind", path)
+            value = "value"
+            ref = field(record, "ref", path)
+        if ident in seen:
+            raise Invalid(f"{path} 编号重复")
+        seen.add(ident)
+        if not isinstance(ref, str) or not re.fullmatch(r"artifact:[\w.-]+", ref):
+            raise Invalid(f"{path}.ref 格式错误")
+        if kind == "row_count":
+            if field(record, value, path, int) < 0:
+                raise Invalid(f"{path}.{value} 不能为负数")
+        elif kind in ("cell_equals", "filter_equals"):
+            field(record, "cell" if kind == "cell_equals" else "column", path)
+            if not isinstance(record.get(value), str):
+                raise Invalid(f"{path}.{value} 应为文本")
+        elif not requirements and kind in ("claim", "file_exists"):
+            field(record, value, path, bool if kind == "file_exists" else str)
+        else:
+            raise Invalid(f"{path} 检查或证据类型不支持")
+        if ("cell" in record) != (kind == "cell_equals") or ("column" in record) != (kind == "filter_equals"):
+            raise Invalid(f"{path} 检查位置不符")
+    return records
+
+
+def _compare(req, value):
+    expected = req["expected"]
+    if value == expected:
+        return "pass", f"实测 {value}，符合要求", "", None
+    reason = f"期望 {expected}，实测 {value}"
+    if req["check"] == "row_count":
+        delta = expected - value
+        reason += f"，{'少' if delta > 0 else '多'} {abs(delta)} 行"
+        action = "请核对导出范围"
+    elif req["check"] == "filter_equals":
+        action = f"请核对{req['column']}列筛选条件"
+    else:
+        action = f"请核对编码后重读 {req['cell']}"
+    return "fail", reason, action, "mismatch"
 
 
 def check(request):
     task = field(request, "task_id")
-    evidence = field(request, "evidence", kind=list)
+    field(request, "revision")
+    if "claim" in request:
+        field(request, "claim")
+    evidence = _validate_records(request, "evidence")
     items = []
-    for req in field(request, "requirements", kind=list):
-        reading = evidence[0]
-        delta = req["expected"] - reading["value"]
+    for req in _validate_records(request, "requirements"):
+        requirement = req["id"]
+        ref = req.get("ref", "artifact:export")
+        target = f"{req['column']}列筛选条件" if "column" in req else req.get("cell", "行数")
+        current = [e for e in evidence if e.get("task_id", task) == task
+                   and e["revision"] == request["revision"] and e["ref"] == ref]
+        readings = [e for e in current if e["kind"] == req["check"]
+                    and e.get("cell") == req.get("cell") and e.get("column") == req.get("column")]
+        if len({e["value"] for e in readings}) > 1:
+            verdict, gap = "unknown", "conflict"
+            reason = f"同版 {target} 实测值互相矛盾"
+            action = f"请重新回读本版 {ref} 的 {target}"
+        elif readings:
+            verdict, reason, action, gap = _compare(req, readings[0]["value"])
+        else:
+            verdict, gap = "unknown", "missing"
+            reason = f"缺少 {target} 实测值"
+            action = f"请回读本版 {ref} 的 {target}"
+            readings = [e for e in current if e["kind"] in ("file_exists", "claim")]
         items.append({
-            "requirement": req["id"], "acceptance": req["acceptance"], "text": req["text"],
-            "location": reading["ref"] + " 行数", "refs": [reading["id"]],
-            "verdict": "fail" if delta else "pass",
-            "reason": f"少 {delta} 行" if delta else "行数符合要求",
-            "next": "请核对导出范围" if delta else "",
-            "gap": "mismatch" if delta else None,
+            "requirement": requirement, "acceptance": req.get("acceptance", requirement),
+            "text": req["text"], "location": f"{ref} {target}",
+            "refs": [e["id"] for e in readings], "verdict": verdict, "reason": reason,
+            "next": action, "gap": gap,
         })
     return {"task_id": task, "items": items, "status": "complete", "uncovered": []}
