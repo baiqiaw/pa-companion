@@ -2,24 +2,25 @@
 
 独立的个人助理工具，帮助使用者在交付前发现缺失的验收证据，在飞书与 Gitea 之间发现可能漏掉的工作。
 
-**离线试用**　可用 CLI 核验任务收尾证据。MCP、外部模型及实时数据源接入仍在规划中。
+**离线试用**　可用 CLI 核验任务收尾证据、对照飞书里程碑与 Gitea 工单快照。MCP、外部模型及实时数据源接入仍在规划中。
 
-在 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues) 跟踪评审与验收进度，按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看四次迭代。第一步是 [#1 离线核验任务收尾证据](https://github.com/baiqiaw/pa-companion/issues/1)。
+在 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues) 跟踪评审与验收进度，按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看四次迭代。本轮覆盖 [#1 收尾核验](https://github.com/baiqiaw/pa-companion/issues/1)、[#6 快照对账](https://github.com/baiqiaw/pa-companion/issues/6) 和 [#2 合成回放](https://github.com/baiqiaw/pa-companion/issues/2)。
 
-## 离线核验任务收尾证据
+## 运行离线样例
 
-在项目根目录使用 Python 3.12+，无需安装依赖。去掉 `--json` 可查看中文提示。
+在项目根目录使用 Python 3.12+，无需安装依赖或提供凭据。前两条命令去掉 `--json` 可查看中文提示。
 
 ```sh
 python -m pa check --input examples/check.json --json
-python -m unittest
+python -m pa reconcile --input examples/reconcile.json --json
+python -m examples.replay
 ```
 
-如需 `pa check` 短命令，可在虚拟环境里运行 `python -m pip install .`，构建需要 setuptools。[输入格式、示例结果及退出码](docs/check.md)
+- [收尾核验](docs/check.md)会指出导出少了 2 行，筛选条件还缺回读证据。
+- [快照对账](docs/reconcile.md)会指出里程碑 M7 关联的 #42 仍未关闭，「空数据导出」还缺用例结果。
+- [合成回放](docs/replay.md)用两例样本各跑两遍，复算误报和漏报。**真实基线未完成**，还缺同一项目十个已结束任务的脱敏记录和独立盲标。
 
-## 第一个可交付版本
-
-用户说“导出的表要保留筛选条件，中文不能乱码”。现有测试只证明“文件生成成功”。工具应指出缺少筛选结果和中文回读两项证据，给出最小补验动作。随后把交付对应的里程碑与工单对照，找出被提前勾完的工作。第一版只按明确列出的验收项核对，自动从自然语言提取遗漏放在第二次迭代。两项基础检查应当在离线、无模型、无 EA 的环境通过。
+运行 `python -m unittest` 执行全部测试。如需 `pa check` 和 `pa reconcile` 短命令，可在虚拟环境中运行 `python -m pip install .`，构建需要 setuptools。
 
 ## 文档导航
 
@@ -30,7 +31,7 @@ python -m unittest
 | 规划 | 查看四次迭代，按依赖评审十张工单 | [迭代计划与工单清单](docs/planning/ROADMAP.md) · [第一张工单](docs/planning/backlog/01.md) |
 | 示例 | 离线演算工具和模型的选择过程 | [路由演算脚本](examples/route-demo.ps1) |
 
-## 可运行的设计样例
+## 路由演算
 
 在项目根目录用 PowerShell 7 运行 `pwsh -NoProfile -File ./examples/route-demo.ps1`。演算仅使用虚构的三项部署和预设工具状态，不联网、不改配置、不需要凭据。它检查策略选择，未测量任何厂商的真实表现。
 
