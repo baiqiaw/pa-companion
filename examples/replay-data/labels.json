@@ -1,0 +1,21 @@
+{
+  "sample_version": 1, "label_version": 1,
+  "S1": {
+    "synthetic": true, "redacted": true, "task_id": "demo-1", "revision": "v1",
+    "blind_minutes": null,
+    "labels": [
+      {"requirement": "Q1", "acceptance": "R1", "verdict": "pass", "gap": null,
+       "refs": ["E1"], "severity": "none", "review_minutes": null},
+      {"requirement": "Q1", "acceptance": "R4", "verdict": "unknown", "gap": "missing",
+       "refs": ["E1"], "missing": "筛选条件回读", "severity": "high", "review_minutes": null}
+    ]
+  },
+  "S2": {
+    "synthetic": true, "redacted": true, "task_id": "demo-2", "revision": "v1",
+    "blind_minutes": null,
+    "labels": [
+      {"requirement": "Q1", "acceptance": "R1", "verdict": "fail", "gap": "mismatch",
+       "refs": ["E1"], "severity": "high", "review_minutes": null}
+    ]
+  }
+}

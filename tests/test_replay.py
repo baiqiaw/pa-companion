@@ -1,4 +1,13 @@
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
+
+from tests.cli import ROOT
 
 from examples.replay import score
 
@@ -31,3 +40,50 @@ class Scoring(unittest.TestCase):
         for labels in ([], [item, item], [dict(item, requirement="Q2")]):
             with self.subTest(labels=labels), self.assertRaises(ValueError):
                 score(labels, [item])
+
+
+class Replay(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.data = self.root / "examples/replay-data"
+        shutil.copytree(ROOT / "examples/replay-data", self.data)
+        self.file = self.data / "labels.json"
+        self.manifest = json.loads(self.file.read_bytes())
+
+    def replay(self, code=0):
+        self.file.write_text(json.dumps(self.manifest), encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "examples.replay"],
+            cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
+            env={**os.environ, "PYTHONPATH": str(ROOT)},
+        )
+        self.assertEqual(result.returncode, code, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_real_check_twice_leaves_label_only_item_unrecognized(self):
+        report = self.replay()
+        self.assertEqual(report["baseline"]["status"], "真实基线未完成")
+        self.assertEqual(report["baseline"]["valid"], 0)
+        self.assertEqual(report["baseline"]["needed"], 10)
+        self.assertTrue(report["consistent"])
+        self.assertEqual(report["review_minutes"], {"sum": None, "missing": 3})
+        first = report["samples"][0]
+        self.assertEqual(first["sample_id"], "S1")
+        self.assertEqual(len(first["rule_ms"]), 2)
+        self.assertTrue(all(ms > 0 for ms in first["rule_ms"]))
+        row = first["items"][0]
+        self.assertEqual(row["actual"][0]["verdict"], "pass")
+        self.assertEqual(row["actual"][0]["refs"], ["E1"])
+        self.assertEqual(first["items"][-1]["actual"], [])
+        self.assertEqual(first["items"][-1]["result"], ["fn", "unknown"])
+
+    def test_pool_items_across_samples_and_report_missing_time_separately(self):
+        self.manifest["S1"]["labels"][0]["review_minutes"] = 1.5
+        self.manifest["S1"]["blind_minutes"] = 3
+        report = self.replay()
+        self.assertEqual(report["synthetic_valid"], 2)
+        self.assertEqual(report["rates"], {"fp": "0/1", "fn": "1/2", "unknown": "1/3"})
+        self.assertEqual(report["review_minutes"], {"sum": 1.5, "missing": 2})
+        self.assertEqual(report["blind_minutes"], {"sum": 3, "missing": 1})
+        self.assertEqual(report["rule_ms"], [sum(pair) for pair in zip(
+            *(sample["rule_ms"] for sample in report["samples"]))])
