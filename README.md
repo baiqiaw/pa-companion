@@ -2,9 +2,20 @@
 
 独立的个人助理工具，帮助使用者在交付前发现缺失的验收证据，在飞书与 Gitea 之间发现可能漏掉的工作。
 
-**2026-12-18 · 方案评审版**　已有规格、十张工单和离线路由演算。业务 CLI、MCP、外部模型及数据源接入均为计划项。
+**离线试用**　可用 CLI 核验任务收尾证据。MCP、外部模型及实时数据源接入仍在规划中。
 
 在 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues) 跟踪评审与验收进度，按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看四次迭代。第一步是 [#1 离线核验任务收尾证据](https://github.com/baiqiaw/pa-companion/issues/1)。
+
+## 离线核验任务收尾证据
+
+在项目根目录使用 Python 3.12+，无需安装依赖。去掉 `--json` 可查看中文提示。
+
+```sh
+python -m pa check --input examples/check.json --json
+python -m unittest
+```
+
+如需 `pa check` 短命令，可在虚拟环境里运行 `python -m pip install .`，构建需要 setuptools。[输入格式、示例结果及退出码](docs/check.md)
 
 ## 第一个可交付版本
 

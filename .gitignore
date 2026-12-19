@@ -12,3 +12,5 @@ private/
 *.local.json
 *.local.yaml
 .claude/worktrees/
+build/
+*.egg-info/
