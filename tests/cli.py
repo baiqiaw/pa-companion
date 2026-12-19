@@ -6,10 +6,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_cli(*args, cwd=None):
+def run_python(*args, cwd=None):
+    env = {"PYTHONPATH": str(ROOT), "PYTHONNOUSERSITE": "1"}
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ["SystemRoot"]
     return subprocess.run(
-        [sys.executable, "-B", "-m", "pa", *args],
+        [sys.executable, "-B", *args],
         cwd=cwd or ROOT,
-        env={**os.environ, "PYTHONPATH": str(ROOT)},
-        capture_output=True, encoding="utf-8", timeout=10,
+        env=env, capture_output=True, encoding="utf-8", timeout=15,
     )
+
+
+def run_cli(*args, cwd=None):
+    return run_python("-m", "pa", *args, cwd=cwd)

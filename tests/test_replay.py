@@ -1,15 +1,11 @@
 import json
-import os
 from pathlib import Path
 import shutil
-import subprocess
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from tests.cli import ROOT
-
 from examples.replay import score
+from tests.cli import ROOT, run_python
 
 
 class Scoring(unittest.TestCase):
@@ -52,11 +48,7 @@ class Replay(unittest.TestCase):
 
     def replay(self, code=0):
         self.file.write_text(json.dumps(self.manifest), encoding="utf-8")
-        result = subprocess.run(
-            [sys.executable, "-B", "-m", "examples.replay"],
-            cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
-            env={**os.environ, "PYTHONPATH": str(ROOT)},
-        )
+        result = run_python("-m", "examples.replay", cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr)
         return json.loads(result.stdout)
 
