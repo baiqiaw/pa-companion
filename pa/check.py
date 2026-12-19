@@ -70,6 +70,9 @@ def check(request):
     field(request, "revision")
     if "claim" in request:
         field(request, "claim")
+    uncovered = request.get("uncovered", [])
+    if not isinstance(uncovered, list) or any(not isinstance(s, str) or not s.strip() for s in uncovered):
+        raise Invalid("uncovered 应为非空说明组成的数组")
     evidence = _validate_records(request, "evidence")
     items = []
     for req in _validate_records(request, "requirements"):
@@ -97,4 +100,22 @@ def check(request):
             "refs": [e["id"] for e in readings], "verdict": verdict, "reason": reason,
             "next": action, "gap": gap,
         })
-    return {"task_id": task, "items": items, "status": "complete", "uncovered": []}
+    return {
+        "task_id": task, "revision": request["revision"], "items": items,
+        "status": "partial" if uncovered else "complete", "uncovered": uncovered,
+    }
+
+
+def summary(report):
+    lines = []
+    for item in report["items"]:
+        if item["verdict"] == "pass":
+            continue
+        refs = "、".join(item["refs"]) or "无"
+        verdict = "不符" if item["verdict"] == "fail" else "未核实"
+        lines.append(
+            f"{item['requirement']}/{item['acceptance']} {item['text']}（{verdict}）"
+            f"{item['reason']}，{item['next']}。位置 {item['location']}，引用 {refs}"
+        )
+    lines.extend(f"未查范围 {scope}" for scope in report["uncovered"])
+    return "\n".join("".join(c if c.isprintable() else " " for c in line) for line in lines)

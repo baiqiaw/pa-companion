@@ -185,3 +185,44 @@ class Check(unittest.TestCase):
             self.assertCountEqual(item["refs"], ["E1", "E2"])
             self.assertIn("回读", item["next"])
             self.request["evidence"].reverse()
+
+    def test_json_must_be_unambiguous_finite_and_utf8(self):
+        base = json.dumps(self.request)[:-1]
+        for suffix in ['"version":1', '"extra":NaN', '"extra":1e900', r'"extra":"\ud800"', '"extra":' + '9' * 5000,
+                '"extra":' + '[' * 2000 + ']' * 2000]:
+            self.file.write_text(base + ',' + suffix + '}', encoding="utf-8")
+            result = run_cli("check", "--input", self.file, "--json", cwd=self.root)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(json.loads(result.stdout)["status"], "rejected")
+
+    def test_uncovered_source_keeps_verified_findings(self):
+        self.request["uncovered"] = ["附件快照缺页"]
+        report = self.report("partial", 2)
+        self.assertEqual(report["uncovered"], ["附件快照缺页"])
+        self.assertEqual(report["items"][0]["verdict"], "fail")
+        self.assertEqual(self.report("partial", 2), report)
+
+    def test_chinese_summary_is_traceable_and_command_text_has_no_effect(self):
+        before = self.report()
+        self.request["evidence"][0]["command"] = "echo pass > unexpected.txt"
+        self.assertEqual(self.report(), before)
+        self.request["uncovered"] = ["附件缺页"]
+        item = self.report("partial", 2)["items"][0]
+        result = run_cli("check", "--input", self.file, cwd=self.root)
+        self.assertEqual(result.returncode, 2)
+        for text in ["Q1", "R1", "E1", item["location"], item["next"], item["reason"], "附件缺页"]:
+            self.assertIn(text, result.stdout)
+        self.assertNotIn("unexpected", result.stdout)
+        self.assertEqual(list(self.root.iterdir()), [self.file])
+        self.request["uncovered"] = []
+        self.request["evidence"][0]["value"] = 12
+        self.report()
+        result = run_cli("check", "--input", self.file, cwd=self.root)
+        self.assertEqual(result.stdout, "")
+
+    def test_invalid_arguments_do_not_echo_the_input_or_return_partial(self):
+        result = run_cli("check", "--json", "--secret-argument", cwd=self.root)
+        self.assertEqual(result.returncode, 3)
+        self.assertEqual(json.loads(result.stdout)["status"], "rejected")
+        self.assertNotIn("secret", result.stderr)
