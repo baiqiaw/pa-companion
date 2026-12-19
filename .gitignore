@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.local/
+.venv/
+__pycache__/
+state/
+reports/
+private/
+*.sqlite*
+*.log
+*.local.json
+*.local.yaml
+.claude/worktrees/
