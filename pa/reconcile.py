@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from .io import Invalid, field
+from .io import Invalid, field, summary_lines
 
 
 def records(obj, key, path=""):
@@ -73,10 +73,8 @@ def decision(row, linked, criteria, gaps):
         return "unknown", "、".join(ambiguous) + " 关联不明", "请补仓库名与实例"
     if gaps:
         return "unknown", "部分来源未核实", "请核对已获授权的快照"
-    if not linked:
-        return "unknown", "未填关联", "请补填关联工单"
-    if not criteria:
-        return "unknown", "未填写完成判据", "请补填完成判据"
+    if not linked or not criteria:
+        return "unknown", "", ""
     return "pass", "关联工单均已关闭，判据均已满足", "" if row["state"] == "done" else "验收人可确认收尾"
 
 
@@ -149,14 +147,21 @@ def reconcile(request):
             elif field(original, "revision", "originals") != revision:
                 gaps.append("飞书原记录版本不符")
             else:
-                detail = {**original, **row}
+                detail = {"links": [], "criteria": [], **original, **row}
         if detail.get("links") and not complete:
             gaps.append("Gitea 工单列表缺页")
+        # Only a field seen on the list or checked against its original can be empty.
+        empty = [label for key, label in (("links", "关联工单"), ("criteria", "完成判据"))
+                 if detail.get(key) == []]
         detail = {"links": [], "criteria": [], **detail}
         linked = [resolve(link, repositories, issues, gaps) for link in records(detail, "links")]
         cases = index(records(detail, "criteria"), lambda c: field(c, "id"), "criteria")
         criteria = [assess(c, revision) for c in cases.values()]
         verdict, reason, action = decision(row, linked, criteria, gaps)
+        if empty:
+            fields = "和".join(empty)
+            reason = "，".join(filter(None, [reason, f"未填{fields}"]))
+            action = "，".join(filter(None, [action, f"请补填{fields}"]))
         uncovered.extend(f"{row['record_id']} {gap}" for gap in gaps)
         items.append({
             "record_id": row["record_id"], "revision": revision, "state": row["state"],
@@ -189,4 +194,4 @@ def summary(report):
             lines.append(f"{criterion['id']}「{criterion['text']}」{criterion['verdict']}（{refs}）")
         lines.append(f"{item['reason']}。{item['next']}。")
     lines.extend(f"未查：{gap}" for gap in report["uncovered"])
-    return "\n".join(lines)
+    return summary_lines(lines)

@@ -192,6 +192,44 @@ class Reconcile(unittest.TestCase):
             self.assertIn(fact, summary)
         self.assertNotIn("可确认", summary)
 
+    def test_project_tags_must_match_even_for_same_record_and_revision(self):
+        self.close_and_pass()
+        for row in (self.original, self.record, self.issue, self.case["result"]):
+            row["project"] = "other"
+            report = json.loads(self.run_snapshot("--json", code=3))
+            self.assertNotIn("items", report)
+            row["project"] = self.request["project"]
+        self.assertEqual(self.milestone()["verdict"], "pass")
+
+    def test_unfilled_fields_remain_actionable_alongside_other_findings(self):
+        self.original["criteria"] = []
+        item = self.milestone()
+        self.assertIn("#42", item["reason"])
+        self.assertIn("补填完成判据", item["next"])
+        self.original["links"] = []
+        item = self.milestone()
+        self.assertEqual(item["verdict"], "unknown")
+        for key in ("reason", "next"):
+            self.assertIn("关联", item[key])
+            self.assertIn("判据", item[key])
+        del self.request["originals"]
+        self.assertNotIn("补填", self.milestone(code=2)["next"])
+
+    def test_summary_cannot_inject_lines_or_terminal_controls(self):
+        self.record["title"] = "导出\n伪造"
+        self.case["text"] = "用例\x1b[31m"
+        self.issue["commits"] = ["a\rb"]
+        summary = self.run_snapshot()
+        for text in ("导出 伪造", "用例 [31m", "a b"):
+            self.assertIn(text, summary)
+        self.assertEqual(self.milestone()["title"], self.record["title"])
+
+    def test_missing_page_does_not_hide_unfilled_original_criterion(self):
+        self.close_and_pass()
+        del self.original["criteria"]
+        self.request["gitea"]["complete"] = False
+        self.assertIn("补填完成判据", self.milestone(code=2)["next"])
+
     def test_unfilled_original_is_distinct_from_missing_source(self):
         self.close_and_pass()
         del self.original["criteria"]

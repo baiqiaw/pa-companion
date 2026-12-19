@@ -9,6 +9,10 @@ class Invalid(ValueError):
     """Only use static diagnostics and schema paths, never input values."""
 
 
+def summary_lines(lines):
+    return "\n".join("".join(c if c.isprintable() else " " for c in line) for line in lines)
+
+
 def field(obj, key, path="", kind=str):
     if not isinstance(obj, dict):
         raise Invalid(f"{path} 应为对象")
@@ -27,10 +31,12 @@ def _unique(pairs):
     return obj
 
 
-def _validate_tree(value, domain):
+def _validate_tree(value, domain, project):
     if isinstance(value, dict):
         if value.get("domain", domain) != domain:
             raise Invalid("输入包含其他域的记录")
+        if project is not None and value.get("project", project) != project:
+            raise Invalid("输入包含其他项目的记录")
         value = value.values()
     elif isinstance(value, str):
         value.encode("utf-8")
@@ -40,7 +46,7 @@ def _validate_tree(value, domain):
     elif not isinstance(value, list):
         return
     for child in value:
-        _validate_tree(child, domain)
+        _validate_tree(child, domain, project)
 
 
 def local_file(filename):
@@ -72,7 +78,7 @@ def read_request(filename):
         domain = field(request, "domain")
         if domain not in ("personal", "company"):
             raise Invalid("domain 不受支持")
-        _validate_tree(request, domain)
+        _validate_tree(request, domain, request.get("project"))
         return request
     except Invalid:
         raise

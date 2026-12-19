@@ -1,6 +1,6 @@
 import re
 
-from .io import Invalid, field
+from .io import Invalid, field, summary_lines
 
 
 def requirement_key(req):
@@ -127,4 +127,4 @@ def summary(report):
             f"{item['reason']}，{item['next']}。位置 {item['location']}，引用 {refs}"
         )
     lines.extend(f"未查范围 {scope}" for scope in report["uncovered"])
-    return "\n".join("".join(c if c.isprintable() else " " for c in line) for line in lines)
+    return summary_lines(lines)
