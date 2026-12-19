@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import stat
 from pathlib import Path
@@ -17,15 +18,29 @@ def field(obj, key, path="", kind=str):
     return value
 
 
-def _check_domain(value, domain):
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise Invalid("JSON 字段重复")
+    for key in obj:
+        key.encode("utf-8")
+    return obj
+
+
+def _validate_tree(value, domain):
     if isinstance(value, dict):
         if value.get("domain", domain) != domain:
             raise Invalid("输入包含其他域的记录")
         value = value.values()
+    elif isinstance(value, str):
+        value.encode("utf-8")
+        return
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise Invalid("JSON 数字不是有限值")
     elif not isinstance(value, list):
         return
     for child in value:
-        _check_domain(child, domain)
+        _validate_tree(child, domain)
 
 
 def local_file(filename):
@@ -50,15 +65,20 @@ def local_file(filename):
 
 def read_request(filename):
     try:
-        request = json.loads(local_file(filename).read_text(encoding="utf-8"))
+        raw = local_file(filename).read_text(encoding="utf-8")
+        request = json.loads(raw, object_pairs_hook=_unique)
+        if not isinstance(request, dict) or field(request, "version", kind=int) != 1:
+            raise Invalid("请求格式或 version 不受支持")
+        domain = field(request, "domain")
+        if domain not in ("personal", "company"):
+            raise Invalid("domain 不受支持")
+        _validate_tree(request, domain)
+        return request
+    except Invalid:
+        raise
     except json.JSONDecodeError as exc:
         raise Invalid(f"JSON 解析失败，行 {exc.lineno} 列 {exc.colno}") from None
     except (OSError, UnicodeError):
         raise Invalid("无法读取 UTF-8 输入文件") from None
-    if not isinstance(request, dict) or field(request, "version", kind=int) != 1:
-        raise Invalid("请求格式或 version 不受支持")
-    domain = field(request, "domain")
-    if domain not in ("personal", "company"):
-        raise Invalid("domain 不受支持")
-    _check_domain(request, domain)
-    return request
+    except (ValueError, RecursionError):
+        raise Invalid("JSON 数字或嵌套深度超限") from None
