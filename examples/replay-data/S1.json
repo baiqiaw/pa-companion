@@ -1,0 +1,16 @@
+{
+  "version": 1, "domain": "personal", "task_id": "demo-1", "revision": "v1",
+  "requirements": [
+    {"id": "Q1", "acceptance": "R1", "text": "导出 12 行并保留筛选条件", "check": "row_count",
+     "ref": "artifact:export", "expected": 12},
+    {"id": "Q1", "acceptance": "R2", "text": "中文内容应为项目复盘", "check": "cell_equals",
+     "ref": "artifact:export", "cell": "B2", "expected": "项目复盘"},
+    {"id": "Q1", "acceptance": "R3", "text": "标题应为周报", "check": "cell_equals",
+     "ref": "artifact:export", "cell": "B1", "expected": "周报"}
+  ],
+  "evidence": [
+    {"id": "E1", "revision": "v1", "ref": "artifact:export", "kind": "row_count", "value": 12},
+    {"id": "E2", "revision": "v1", "ref": "artifact:export", "kind": "file_exists", "value": true},
+    {"id": "E3", "revision": "v1", "ref": "artifact:export", "kind": "cell_equals", "cell": "B1", "value": "月报"}
+  ]
+}
