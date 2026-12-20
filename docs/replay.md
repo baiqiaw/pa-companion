@@ -30,7 +30,9 @@ python -m pa.replay --input "$batch"
 - `S1.json` 至 `S10.json` 各是一份[收尾请求](check.md)，另填同一 `project`，省略顶层的 `claim` 和 `uncovered`。编号、需求 `text`、列名及文本比较值用一个大写字母加 1–6 位数字，如 `P1`、`T1`、`D1`、`V1`。保留必要的行数和单元格坐标。工件用 `artifact:A1` 等代号或 `artifact:export`。不要加入标注或额外说明。
 - `labels.json` 顶层填 `version: 1`、同一 `domain` 和 `project`、正整数 `sample_version` 与 `label_version`、`approved: true`、`frozen: true`、`synthetic`（真实为 `false`）及 `S1` 至 `S10` 十个对象。
 - 每例填与请求一致的 `task_id`、`revision`，与整批一致的 `synthetic`，另填 `closed: true`、`redacted: true`、`blind: true`、`blind_minutes` 和 `labels`。仅从语义识别的验收项另列在 `semantic_only`，如 `[["Q1","R2"]]`，仍需在 `labels` 中标注。
-- `labels` 每项对应唯一的 `requirement`、`acceptance`，填 `verdict`、`gap`、证据编号数组 `refs`、`severity` 和 `review_minutes`。无缺口时 `gap` 填 `null`，严重性填 `none`。有缺口时严重性选 `low`、`medium` 或 `high`。冲突需引用至少两条证据。缺证时 `refs` 可为空数组，用 `missing` 对象标明 `ref`、`check` 和对应的 `cell` 或 `column`。
+- `labels` 每项对应唯一的 `requirement`、`acceptance`，填 `verdict`、`gap`、证据编号数组 `refs`、`severity` 和 `review_minutes`。无缺口时 `gap` 填 `null`，严重性填 `none`。有缺口时严重性选 `low`、`medium` 或 `high`。
+- `refs` 只能引用本任务本版的证据。缺证时可留空数组或引用旁证，用 `missing` 对象标明 `ref`、`check` 和对应的 `cell` 或 `column`。
+- 显式验收项标为通过、不符或冲突时，所引读数须与该项的工件、检查类型和位置一致。冲突须引用同一目标至少两个不同的实测值。`claim` 和 `file_exists` 只能作旁证。引用不合规时拒绝该例，原因码为 `invalid_labels`。程序不按规则改写人工结论。
 
 ## 如何读报告
 
@@ -41,3 +43,5 @@ python -m pa.replay --input "$batch"
 - `rule_ms` 按轮列出每例从规则进程启动到输出结束的毫秒数及跨例合计。两轮耗时可以不同。盲标与复查分钟数分别求和，未计时用 `null`，实测为零才填 0。`missing` 统计缺测数，全部缺测时 `sum` 为 `null`。
 
 退出码 **3** 表示拒绝完整报告。先看 `rejected` 定位原因，如任务重复、缺标、未脱敏、混用来源、覆盖不足或两轮不一致。再看 `baseline.valid` 和 `baseline.needed` 确认真实有效例数与待补例数，合成有效例数另看 `synthetic_valid`。
+
+十例均有效但四类覆盖不足时，`rejected.batch` 为 `missing_coverage`，顶层 `missing_categories` 列出缺少的类别（`pass`、`missing`、`conflict` 或 `omission`）。

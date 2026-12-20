@@ -147,6 +147,58 @@ class LocalReplay(unittest.TestCase):
             "S3": "invalid_time", "S4": "invalid_time",
         })
 
+    def test_labels_cannot_cite_another_task_or_revision(self):
+        self.samples["S4"]["evidence"][0]["task_id"] = "T9"
+        self.samples["S5"]["evidence"][0]["revision"] = "V0"
+        report = self.replay(code=3)
+        self.assertEqual(report["rejected"], {"S4": "invalid_labels", "S5": "invalid_labels"})
+        self.assertEqual(report["synthetic_valid"], 8)
+
+    def test_pass_and_mismatch_require_readings_for_the_acceptance(self):
+        self.samples["S5"]["evidence"][0]["ref"] = "artifact:A2"
+        self.samples["S9"]["evidence"][0].update(kind="file_exists", value=True)
+        self.samples["S4"]["evidence"][0].update(kind="claim", value="V1")
+        sample = self.samples["S8"]
+        sample["requirements"][0].update(check="filter_equals", column="C1", expected="V1")
+        sample["evidence"][0].update(kind="filter_equals", column="C2", value="V2")
+        report = self.replay(code=3)
+        self.assertEqual(report["rejected"], {s: "invalid_labels" for s in ("S4", "S5", "S8", "S9")})
+
+    def test_conflicts_require_distinct_cited_readings_for_the_acceptance(self):
+        first, second = self.samples["S3"]["evidence"]
+        self.samples["S3"]["evidence"].append(dict(second, id="E3"))
+        second["value"] = first["value"]  # The only different reading is uncited.
+        for record in self.samples["S7"]["evidence"]:
+            record["ref"] = "artifact:A2"
+        report = self.replay(code=3)
+        self.assertEqual(report["rejected"], {"S3": "invalid_labels", "S7": "invalid_labels"})
+
+    def test_conflicts_cannot_mix_cells_or_rely_on_claims(self):
+        self.samples["S3"]["requirements"][0].update(check="cell_equals", cell="B2", expected="V1")
+        first, second = self.samples["S3"]["evidence"]
+        first.update(kind="cell_equals", cell="B2", value="V1")
+        second.update(kind="cell_equals", cell="C2", value="V2")
+        for i, record in enumerate(self.samples["S7"]["evidence"]):
+            record.update(kind="claim", value=f"V{i}")
+        report = self.replay(code=3)
+        self.assertEqual(report["rejected"], {"S3": "invalid_labels", "S7": "invalid_labels"})
+
+    def test_different_missing_cells_are_scored_even_with_identical_supporting_refs(self):
+        sample = self.samples["S2"]
+        sample["requirements"][0].update(check="cell_equals", cell="B2", expected="V1")
+        sample["evidence"] = [
+            {"id": "E1", "revision": "V1", "ref": "artifact:A1", "kind": "file_exists", "value": True},
+            {"id": "E2", "revision": "V0", "ref": "artifact:A1", "kind": "row_count", "value": 12},
+        ]
+        label = self.manifest["S2"]["labels"][0]
+        label["refs"] = ["E1"]
+        label["missing"].update(check="cell_equals", cell="C2")
+        report = self.replay()
+        sample = next(s for s in report["samples"] if s["sample_id"] == "S2")
+        item, = sample["items"]
+        self.assertEqual(item["actual"][0]["refs"], ["E1"])
+        self.assertEqual(item["result"], ["fp", "fn"])
+
     def test_changed_reference_between_runs_rejects_even_with_equal_counts(self):
         seen = set()
 

@@ -66,7 +66,12 @@ def valid_target(target, semantic):
     return (given == positions or (semantic and not given)) and safe_fields(target)
 
 
-def valid_label(row, evidence, semantic):
+def reading_target(record):
+    return (record.get("ref", "artifact:export"), record.get("check", record.get("kind")),
+            record.get("cell"), record.get("column"))
+
+
+def valid_label(row, evidence, requirement):
     if not isinstance(row, dict) or row.keys() - LABEL:
         return False
     gap = row.get("gap", "")
@@ -78,16 +83,31 @@ def valid_label(row, evidence, semantic):
     if severity not in ("none", "low", "medium", "high") or (severity == "none") != (gap is None):
         return False
     refs = row.get("refs")
-    if not isinstance(refs, list) or len(set(refs)) != len(refs) or not set(refs) <= evidence:
+    if not isinstance(refs, list) or len(set(refs)) != len(refs) or not set(refs) <= evidence.keys():
         return False
     if gap == "missing":
-        return valid_target(row.get("missing"), semantic)
-    return "missing" not in row and len(refs) >= (2 if gap == "conflict" else 1)
+        return valid_target(row.get("missing"), requirement is None)
+    if "missing" in row or not refs:
+        return False
+    readings = [evidence[ref] for ref in refs]
+    if gap == "conflict":
+        if len({e["value"] for e in readings}) < 2:
+            return False
+        # A semantic-only conflict must still concern one measured target.
+        if requirement is None:
+            requirement = readings[0]
+            if requirement["kind"] not in ("row_count", "cell_equals", "filter_equals"):
+                return False
+    elif requirement is None or row["verdict"] == "unknown":
+        return True
+    target = reading_target(requirement)
+    return all(reading_target(e) == target for e in readings)
 
 
 def labels_error(case, requirements, evidence):
     try:
-        keys = {requirement_key(req) for req in requirements}
+        explicit = {requirement_key(req): req for req in requirements}
+        keys = explicit.keys()
         semantic = set()
         extra = case.get("semantic_only", [])
         if not isinstance(extra, list):
@@ -102,10 +122,11 @@ def labels_error(case, requirements, evidence):
         if not isinstance(labels, list) or len(labels) != len(keys | semantic):
             return "invalid_labels"
         remaining = keys | semantic
-        ids = {e["id"] for e in evidence}
+        current = {e["id"]: e for e in evidence if e["revision"] == case["revision"]
+                   and e.get("task_id", case["task_id"]) == case["task_id"]}
         for row in labels:
             key = row["requirement"], row["acceptance"]
-            if key not in remaining or not valid_label(row, ids, key in semantic):
+            if key not in remaining or not valid_label(row, current, explicit.get(key)):
                 return "invalid_labels"
             remaining.remove(key)
     except (KeyError, TypeError):

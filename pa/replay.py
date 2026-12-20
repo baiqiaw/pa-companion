@@ -96,7 +96,7 @@ def fingerprint(manifest, requests):
     return hashlib.sha256(frozen.encode("ascii")).hexdigest()
 
 
-def coverage(manifest):
+def missing_categories(manifest):
     seen = set()
     for slot in SLOTS:
         case = manifest[slot]
@@ -107,7 +107,7 @@ def coverage(manifest):
                     seen.add("omission")
             else:
                 seen.add(row["gap"] or row["verdict"])
-    return {"pass", "missing", "conflict", "omission"} <= seen
+    return sorted({"pass", "missing", "conflict", "omission"} - seen)
 
 
 def progress(valid, synthetic, *, complete=False):
@@ -156,10 +156,11 @@ def replay(directory, *, demo=False):
 
     if not demo and len(slots) < len(SLOTS):
         rejected["batch"] = "insufficient_samples"
-    if not demo and not rejected and not coverage(manifest):
-        rejected["batch"] = "missing_coverage"
     if rejected:
         return {**progress(len(requests), synthetic), "rejected": rejected}
+    if not demo and (missing := missing_categories(manifest)):
+        return {**progress(len(requests), synthetic), "rejected": {"batch": "missing_coverage"},
+                "missing_categories": missing}
 
     counts = Counter()
     samples = []
