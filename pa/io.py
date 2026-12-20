@@ -49,8 +49,7 @@ def _validate_tree(value, domain, project):
         _validate_tree(child, domain, project)
 
 
-def local_file(filename):
-    root = Path.cwd()
+def _local_path(filename, root):
     path = Path(filename)
     if path.anchor:
         if not path.is_relative_to(root):
@@ -64,14 +63,30 @@ def local_file(filename):
         info = current.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             raise Invalid("输入路径包含链接或重解析点")
-    if not current.is_file():
+    return current
+
+
+def external_directory(directory, repository):
+    """Validate every component before resolving e.g. Windows short names."""
+    if not directory.is_absolute() or directory.drive.startswith("\\\\"):
+        raise Invalid("需要本机绝对路径")
+    path = _local_path(directory, Path(directory.anchor))
+    if not path.is_dir() or path.resolve(strict=True).is_relative_to(repository):
+        raise Invalid("需要仓外目录")
+    return path
+
+
+def local_file(filename, *, root=None):
+    current = _local_path(filename, Path.cwd() if root is None else root)
+    info = current.lstat()
+    if not stat.S_ISREG(info.st_mode) or (root is not None and info.st_nlink > 1):
         raise Invalid("需要普通文件")
     return current
 
 
-def read_request(filename):
+def read_request(filename, *, root=None):
     try:
-        raw = local_file(filename).read_text(encoding="utf-8")
+        raw = local_file(filename, root=root).read_text(encoding="utf-8")
         request = json.loads(raw, object_pairs_hook=_unique)
         if not isinstance(request, dict) or field(request, "version", kind=int) != 1:
             raise Invalid("请求格式或 version 不受支持")

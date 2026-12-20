@@ -2,9 +2,9 @@
 
 独立的个人助理工具，帮助使用者在交付前发现缺失的验收证据，在飞书与 Gitea 之间发现可能漏掉的工作。
 
-**离线试用**　可用 CLI 核验任务收尾证据、对照飞书里程碑与 Gitea 工单快照。MCP、外部模型及实时数据源接入仍在规划中。
+**离线试用**　可用 CLI 核验任务收尾证据、对照飞书里程碑与 Gitea 工单快照，或将核验结果与人工盲标逐项比较。MCP、外部模型及实时数据源接入仍在规划中。
 
-在 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues) 跟踪评审与验收进度，按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看四次迭代。本轮覆盖 [#1 收尾核验](https://github.com/baiqiaw/pa-companion/issues/1)、[#6 快照对账](https://github.com/baiqiaw/pa-companion/issues/6) 和 [#2 合成回放](https://github.com/baiqiaw/pa-companion/issues/2)。
+在 [GitHub Issues](https://github.com/baiqiaw/pa-companion/issues) 跟踪评审与验收进度，按[里程碑](https://github.com/baiqiaw/pa-companion/milestones)查看四次迭代。本轮覆盖 [#1 收尾核验](https://github.com/baiqiaw/pa-companion/issues/1)、[#6 快照对账](https://github.com/baiqiaw/pa-companion/issues/6) 和 [#2 十例收尾回放](https://github.com/baiqiaw/pa-companion/issues/2)。
 
 ## 运行离线样例
 
@@ -18,7 +18,7 @@ python -m examples.replay
 
 - [收尾核验](docs/check.md)会指出导出少了 2 行，筛选条件还缺回读证据。
 - [快照对账](docs/reconcile.md)会指出里程碑 M7 关联的 #42 仍未关闭，「空数据导出」还缺用例结果。
-- [合成回放](docs/replay.md)用两例样本各跑两遍，复算误报和漏报。**真实基线未完成**，还缺同一项目十个已结束任务的脱敏记录和独立盲标。
+- 第三条命令回放仓内两例。[十例演示](docs/replay.md#运行十例合成演示)在仓外生成整批合成数据，再用 `python -m pa.replay --input <仓外绝对目录>` 复算误报、漏报和无法判断。**真实基线未完成**，还缺同一项目十个已结束任务的获准脱敏记录和独立盲标。
 
 如需 `pa check` 和 `pa reconcile` 短命令，可在虚拟环境中运行 `python -m pip install .`，构建需要 setuptools。
 
