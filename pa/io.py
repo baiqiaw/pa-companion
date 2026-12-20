@@ -83,7 +83,7 @@ def external_directory(directory, repository):
 def local_file(filename, *, root=None):
     current = _local_path(filename, Path.cwd() if root is None else root)
     info = current.lstat()
-    if not stat.S_ISREG(info.st_mode) or (root is not None and info.st_nlink > 1):
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
         raise Invalid("需要普通文件")
     return current
 
