@@ -21,7 +21,7 @@ python -m pa reconcile --input examples/reconcile.json --json
 
 ## 准备脱敏快照
 
-一份 UTF-8 JSON 只含一个 `domain`、一个 `project`，飞书与 Gitea 共用带时区的采集时间 `captured_at`。
+快照须符合[本地输入要求](check.md#准备输入)，不接受硬链接。一份 UTF-8 JSON 只含一个 `domain`、一个 `project`，飞书与 Gitea 共用带时区的采集时间 `captured_at`。
 
 - `feishu` 列表中仅核对 `milestone: true` 且状态为 `pending` 或 `done` 的记录，跳过普通任务和 `void` 记录。可选的 `due_window` 原样引用飞书到期窗口。
 - 列表省略 `links` 或 `criteria` 时，按 `record_id` 从 `originals` 同版记录补齐。已读原记录但未填字段或填空数组，提示补填。判据保留原文，`refs` 指向本版实测 `result.id`。只有同版 `passed: false` 才表示用例失败。
