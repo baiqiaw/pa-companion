@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "domain": "company",
+  "project": "导出",
+  "captured_at": "2026-12-18T09:00:00+08:00",
+  "repositories": [{"instance": "forge", "repo": "demo/export"}],
+  "feishu": [
+    {
+      "record_id": "M7", "title": "导出上线", "revision": "r1",
+      "milestone": true, "state": "pending", "due": "2026-12-18", "due_window": "今日到期"
+    }
+  ],
+  "originals": [
+    {
+      "record_id": "M7", "revision": "r1",
+      "links": [
+        {"instance": "forge", "repo": "demo/export", "number": 41},
+        {"instance": "forge", "repo": "demo/export", "number": 42}
+      ],
+      "criteria": [
+        {"id": "C1", "text": "常规导出", "result": {"id": "E1", "revision": "r1", "passed": true}},
+        {"id": "C2", "text": "空数据导出"}
+      ]
+    }
+  ],
+  "gitea": {
+    "complete": true,
+    "issues": [
+      {"instance": "forge", "repo": "demo/export", "number": 41, "state": "closed"},
+      {"instance": "forge", "repo": "demo/export", "number": 42, "state": "open", "commits": ["a17bc92"]}
+    ]
+  }
+}

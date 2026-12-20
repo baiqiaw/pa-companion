@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "domain": "personal",
+  "task_id": "demo-17",
+  "revision": "r1",
+  "claim": "导出已完成",
+  "requirements": [
+    {"id":"Q1", "acceptance":"R1", "text":"导出 12 行", "check":"row_count", "ref":"artifact:export", "expected":12},
+    {"id":"Q1", "acceptance":"R2", "text":"标题为项目复盘", "check":"cell_equals", "ref":"artifact:export", "cell":"B2", "expected":"项目复盘"},
+    {"id":"Q1", "acceptance":"R3", "text":"保留状态列筛选条件", "check":"filter_equals", "ref":"artifact:export", "column":"状态", "expected":"已完成"}
+  ],
+  "evidence": [
+    {"id":"E1", "revision":"r1", "ref":"artifact:export", "kind":"row_count", "value":10},
+    {"id":"E2", "revision":"r1", "ref":"artifact:export", "kind":"cell_equals", "cell":"B2", "value":"项目复盘"},
+    {"id":"E3", "revision":"r1", "ref":"artifact:export", "kind":"file_exists", "value":true}
+  ]
+}
