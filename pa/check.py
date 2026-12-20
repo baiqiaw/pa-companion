@@ -70,8 +70,8 @@ def _compare(req, value):
     return "fail", reason, action, "mismatch"
 
 
-def check(request):
-    task = field(request, "task_id")
+def validate_request(request):
+    field(request, "task_id")
     field(request, "revision")
     if "claim" in request:
         field(request, "claim")
@@ -79,8 +79,14 @@ def check(request):
     if not isinstance(uncovered, list) or any(not isinstance(s, str) or not s.strip() for s in uncovered):
         raise Invalid("uncovered 应为非空说明组成的数组")
     evidence = _validate_records(request, "evidence")
+    return _validate_records(request, "requirements"), evidence
+
+
+def check(request):
+    requirements, evidence = validate_request(request)
+    task, uncovered = request["task_id"], request.get("uncovered", [])
     items = []
-    for req in _validate_records(request, "requirements"):
+    for req in requirements:
         requirement, acceptance = requirement_key(req)
         ref = req.get("ref", "artifact:export")
         target = f"{req['column']}列筛选条件" if "column" in req else req.get("cell", "行数")
