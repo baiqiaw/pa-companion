@@ -31,6 +31,10 @@ def _unique(pairs):
     return obj
 
 
+def parse_json(raw):
+    return json.loads(raw, object_pairs_hook=_unique)
+
+
 def _validate_tree(value, domain, project):
     if isinstance(value, dict):
         if value.get("domain", domain) != domain:
@@ -84,17 +88,23 @@ def local_file(filename, *, root=None):
     return current
 
 
-def read_request(filename, *, root=None):
+def validate_snapshot(request, *, allowed_domain=None):
+    if not isinstance(request, dict) or field(request, "version", kind=int) != 1:
+        raise Invalid("请求格式或 version 不受支持")
+    domain = field(request, "domain")
+    if domain not in ("personal", "company"):
+        raise Invalid("domain 不受支持")
+    if allowed_domain is not None and domain != allowed_domain:
+        raise Invalid("请求超出授权域")
+    _validate_tree(request, domain, request.get("project"))
+    return request
+
+
+def read_request(filename, *, root=None, allowed_domain=None):
     try:
         raw = local_file(filename, root=root).read_text(encoding="utf-8")
-        request = json.loads(raw, object_pairs_hook=_unique)
-        if not isinstance(request, dict) or field(request, "version", kind=int) != 1:
-            raise Invalid("请求格式或 version 不受支持")
-        domain = field(request, "domain")
-        if domain not in ("personal", "company"):
-            raise Invalid("domain 不受支持")
-        _validate_tree(request, domain, request.get("project"))
-        return request
+        request = parse_json(raw)
+        return validate_snapshot(request, allowed_domain=allowed_domain)
     except Invalid:
         raise
     except json.JSONDecodeError as exc:
