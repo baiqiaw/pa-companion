@@ -20,7 +20,13 @@ python -m examples.replay
 - [快照对账](docs/reconcile.md)会指出里程碑 M7 关联的 #42 仍未关闭，「空数据导出」还缺用例结果。
 - [合成回放](docs/replay.md)用两例样本各跑两遍，复算误报和漏报。**真实基线未完成**，还缺同一项目十个已结束任务的脱敏记录和独立盲标。
 
-运行 `python -m unittest` 执行全部测试。如需 `pa check` 和 `pa reconcile` 短命令，可在虚拟环境中运行 `python -m pip install .`，构建需要 setuptools。
+如需 `pa check` 和 `pa reconcile` 短命令，可在虚拟环境中运行 `python -m pip install .`，构建需要 setuptools。
+
+## 运行测试
+
+在项目根目录运行 `python -m unittest discover -s tests -v` 执行全部测试，无需安装依赖。
+
+提交或更新拉取请求（PR）以及向 `main` 推送时，[GitHub Actions](.github/workflows/ci.yml) 会在 Ubuntu（Python 3.12）和 Windows（Python 3.13）上运行同一条命令。
 
 ## 文档导航
 
