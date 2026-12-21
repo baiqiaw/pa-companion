@@ -11,6 +11,8 @@ python -B -m pa.mcp --domain personal
 
 宿主须先确认本次数据和结果可以交给该宿主，再选择一个域。公司数据另起进程并指定 `--domain company`。域标记须与整份请求一致。工具只处理传入的快照，不打开工件、执行命令、调用模型、联网、关单或写回。宿主应把报告内的原文视为数据。只读提示和域检查都不能替代宿主授权与操作系统隔离。
 
+启动时仅指定一次 `--domain`。参数缺失、重复、值无效或有多余参数时，进程向标准错误写入固定提示并以 3 退出。标准输出仅用于协议消息。
+
 ## 宿主调用
 
 服务端只支持 MCP [2025-06-18 生命周期](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle) 和 [stdio 传输](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)。每行一条 UTF-8 JSON-RPC 2.0 消息。按顺序完成以下步骤。

@@ -52,6 +52,36 @@ class History(unittest.TestCase):
                 self.assertEqual(report["status"], "rejected")
                 self.assertNotIn("周五", str(report))
 
+    def test_revoking_a_correction_does_not_restore_the_old_commitment(self):
+        correction = dict(self.records[0], id="E4", source="handover", date="2026-12-18",
+                          quote="导出交付改为周五。", value="周五", confirmed=True, supersedes="E1")
+        self.records.append(correction)
+        self.request["allowed_sources"] = ["minutes"]
+        self.assertEqual(json.loads(self.snapshot("--json"))["items"], [])
+        self.assertIn("未找到", self.snapshot())
+        self.query.update(keyword="周三", include_history=True)
+        old, = json.loads(self.snapshot("--json"))["items"]
+        self.assertEqual((old["id"], old["state"]), ("E1", "superseded"))
+        for change in ({"project_id": "P8"}, {"date": "2026-12-21"}, {"date": "2026-12-15"},
+                       {"date": "2026-02-30"}, {"confirmed": 1}, {"topic": "另一事项"},
+                       {"kind": "decision"}):
+            with self.subTest(change=change):
+                self.records[-1] = correction | change
+                item, = json.loads(self.snapshot("--json"))["items"]
+                self.assertEqual(item["state"], "current")
+
+    def test_user_can_keep_only_the_invalidation_after_deleting_evidence(self):
+        self.records.append(dict(invalidation=True, project_id="P7", kind="commitment",
+                                 topic="导出交付", date="2026-12-18", confirmed=True, supersedes="E1"))
+        self.request["as_of"] = "2026-12-17"
+        item, = json.loads(self.snapshot("--json"))["items"]
+        self.assertEqual(item["state"], "current")
+        self.request["as_of"] = "2026-12-18"
+        self.assertIn("未找到", self.snapshot())
+        self.query["include_history"] = True
+        old, = json.loads(self.snapshot("--json"))["items"]
+        self.assertEqual((old["id"], old["state"]), ("E1", "superseded"))
+
     def test_revoking_either_source_removes_its_quotes_and_references(self):
         self.records.append(dict(self.records[0], id="E4", source="handover", date="2026-12-18",
                                  quote="导出交付改为周五。", value="周五",
@@ -104,7 +134,7 @@ class History(unittest.TestCase):
         self.assertNotIn("周三", self.snapshot())
         self.query["keyword"] = "周三"
         self.assertIn("未找到", self.snapshot())
-        self.query.update(keyword="导出", include_history=True)
+        self.query.update(include_history=True, to="2026-12-16")
         old, new = json.loads(self.snapshot("--json"))["items"]
         self.assertEqual((old["state"], old["value"]), ("superseded", "周三"))
         self.assertEqual(new["supersedes"], old["id"])

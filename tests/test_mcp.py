@@ -23,10 +23,19 @@ def call(request, ident=2, **extra):
 
 
 class CheckTool(unittest.TestCase):
+    def test_invalid_startup_arguments_are_never_echoed(self):
+        for args in [("--domain", "secret"), ("--domain", "company", "--secret")]:
+            with self.subTest(args=args):
+                result = run_python("-m", "pa.mcp", *args, stdin="")
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("secret", result.stderr)
+                self.assertIn("--domain", result.stderr)
+                self.assertEqual(result.returncode, 3)
+
     def test_second_domain_cannot_replace_session_scope(self):
         result = run_python("-m", "pa.mcp", "--domain", "company",
                             "--domain", "personal", stdin="")
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 3)
         self.assertIn("重复", result.stderr)
         self.assertEqual(result.stdout, "")
 

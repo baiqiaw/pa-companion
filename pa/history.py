@@ -18,6 +18,38 @@ def day(obj, key):
     raise Invalid(f"{key} 需要 YYYY-MM-DD 日期")
 
 
+def read_record(row, as_of):
+    item = {k: field(row, k, "records")
+            for k in ("source", "id", "kind", "topic", "author", "quote", "value")}
+    item["date"] = day(row, "date")
+    if item["value"] not in item["quote"]:
+        raise Invalid("原文中缺少所引用的值")
+    if item["date"] > as_of:
+        return None
+    item["state"] = "current"
+    if "valid_until" in row:
+        item["valid_until"] = day(row, "valid_until")
+        if item["valid_until"] < as_of:
+            item["state"] = "expired"
+    return item
+
+
+def apply_correction(row, records, as_of):
+    if row.get("confirmed") is not True:
+        return None
+    previous = records.get(field(row, "supersedes", "records"))
+    if previous is None:
+        return None
+    effective = day(row, "date")
+    if effective > as_of:
+        return None
+    if (previous["date"] > effective or previous["kind"] != row.get("kind")
+            or previous["topic"] != row.get("topic")):
+        raise Invalid("更正与原记录不匹配")
+    previous["state"] = "superseded"
+    return previous["id"]
+
+
 def authorized_records(request, project, as_of):
     sources = field(request, "allowed_sources", kind=list)
     if not all(isinstance(s, str) and s.strip() for s in sources):
@@ -25,7 +57,15 @@ def authorized_records(request, project, as_of):
     records = {}
     seen = set()
     for row in field(request, "records", kind=list):
-        if field(row, "project_id", "records") != project or field(row, "source", "records") not in sources:
+        if field(row, "project_id", "records") != project:
+            continue
+        if row.get("invalidation") is True or field(row, "source", "records") not in sources:
+            # Only a retained user confirmation can retire an earlier record.
+            # Do not parse the revoked quote or add it to the result set.
+            try:
+                apply_correction(row, records, as_of)
+            except Invalid:
+                pass
             continue
         if field(row, "kind", "records") not in KINDS:
             continue
@@ -33,29 +73,13 @@ def authorized_records(request, project, as_of):
         if ref in seen:
             raise Invalid("授权范围内的证据编号重复")
         seen.add(ref)
-        item = {k: field(row, k, "records")
-                for k in ("source", "id", "kind", "topic", "author", "quote", "value")}
-        item["date"] = day(row, "date")
-        if item["value"] not in item["quote"]:
-            raise Invalid("原文中缺少所引用的值")
-        if item["date"] > as_of:
+        item = read_record(row, as_of)
+        if item is None:
             continue
-        item["state"] = "current"
-        if "valid_until" in row:
-            item["valid_until"] = day(row, "valid_until")
-            if item["valid_until"] < as_of:
-                item["state"] = "expired"
         if "supersedes" in row:
-            if row.get("confirmed") is not True:
+            target = apply_correction(row, records, as_of)
+            if target is None:
                 continue
-            target = field(row, "supersedes", "records")
-            previous = records.get(target)
-            if previous is None:
-                continue
-            if (previous["date"] > item["date"] or previous["kind"] != item["kind"]
-                    or previous["topic"] != item["topic"]):
-                raise Invalid("更正与原记录不匹配")
-            previous["state"] = "superseded"
             item["supersedes"] = target
         records[item["id"]] = item
     return records.values()
@@ -80,17 +104,22 @@ def history(request):
         )
 
     records = authorized_records(request, project, as_of)
+    selected = set()
     groups = {}
     for item in records:
+        # Corrections follow their targets in snapshot order. In history mode
+        # a match includes its authorized successors, even outside the filter.
+        follows_match = trace and item.get("supersedes") in selected
+        if follows_match or ((trace or item["state"] == "current") and matches(item)):
+            selected.add(item["id"])
         if item["state"] == "current":
             groups.setdefault((item["kind"], item["topic"]), []).append(item)
     # A match on one disputed value must not hide competing evidence.
     for group in groups.values():
-        if len({i["value"] for i in group}) > 1 and any(map(matches, group)):
+        if len({i["value"] for i in group}) > 1 and any(i["id"] in selected for i in group):
             for item in group:
                 item["state"] = "conflict"
-    items = [i for i in records if i["state"] == "conflict"
-             or ((trace or i["state"] == "current") and matches(i))]
+    items = [i for i in records if i["state"] == "conflict" or i["id"] in selected]
     return {"status": "complete", "project_id": project, "as_of": as_of, "items": items}
 
 

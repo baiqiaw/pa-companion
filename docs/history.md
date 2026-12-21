@@ -23,7 +23,7 @@ python -m pa history --input examples/history.json --json
 | 副本中的设置 | 查询结果 |
 |---|---|
 | 按上文追加 | 当前值为周五，依据为 `handover / E4`。搜「周三」未找到 |
-| 将 `query` 改为 `{"include_history": true}` | 列出已替代的 E1 和更正它的 E4，可核对两段原话 |
+| 将 `query` 改为 `{"keyword": "周三", "include_history": true}` | 列出已替代的 E1 和更正它的 E4，可核对两段原话 |
 | 将 E4 的 `confirmed` 改成 `false` | 不采纳这条更正，仍显示周三 |
 | 删掉 E4 的 `supersedes` 和 `confirmed` | 两份独立记录冲突，周三和周五并列待确认 |
 | 将 `allowed_sources` 改为 `[]` | JSON 返回空的 `items`，中文提示未找到 |
@@ -38,6 +38,21 @@ python -m pa history --input examples/history.json --json
 - `kind` 仅接受明确的 `evidence`（收尾证据）、`decision`（决定）、`commitment`（承诺）进入结果。提案 `proposal` 和推测 `inference` 等其他类型跳过。分类、确认和引文真实性由提供快照的用户负责，程序无法判断原话语义。
 - 同一 `kind` 下用稳定的 `topic` 标识同一事项。可选 `valid_until` 表示最后有效日。更正须另附新证据，注明 `supersedes` 和用户明确给出的 `confirmed: true`。原记录须在前、同事项同类型，且日期不晚于更正。未确认、原记录缺失、排在后面或已撤权时跳过该更正，避免展示失去依据的内容。
 
-先按授权和判断日期处理更正、过期与冲突，再查询。默认显示有效记录 `current`。同一事项有多个不同的有效值时，只要命中其中一条，就并列展示整组 `conflict`，包括未命中日期或关键词的另一方。历史模式额外显示匹配的 `superseded` 和 `expired` 记录。
+先按授权和判断日期处理更正、过期与冲突，再查询。默认显示有效记录 `current`。同一事项有多个不同的有效值时，只要命中其中一条，就并列展示整组 `conflict`，包括未命中日期或关键词的另一方。历史模式额外显示匹配的 `superseded` 和 `expired` 记录。命中旧记录时，一并列出截至 `as_of` 且仍获授权的后续更正，即使更正日期或原话不符合筛选条件。
+
+## 撤销更正来源的授权
+
+在改期样例中，将 `allowed_sources` 改为 `["minutes"]`。若快照仍保留 E4，程序仅用用户已确认的替代关系判断 E1 失效。默认查询显示未找到，历史查询仍可查看已替代的 E1。两种查询都不会展示 E4 的编号、来源或原话。
+
+删除 E4 时，如需保留这次失效决定，可在 `records` 中将它替换为以下标记。标记只影响同项目、同类型、同事项的在先记录，须经确认，日期须在原记录日期和判断日期之间（含首尾）。
+
+```json
+{
+  "invalidation": true, "project_id": "P7", "kind": "commitment",
+  "topic": "导出交付", "date": "2026-12-18", "supersedes": "E1", "confirmed": true
+}
+```
+
+程序不在快照外保存历史。若连替代关系也删除，程序无法判断 E1 已失效。此时请一并移除 E1，避免再次将它作为有效记录。
 
 查询完成返回 `complete / 0`，包括未找到和冲突。无效请求、重复证据编号、值不在引文中或更正指向其他事项时返回 `rejected / 3`。可用 `python -m unittest tests.test_history` 重放[工单 #9](planning/backlog/09.md)。

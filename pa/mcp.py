@@ -101,6 +101,14 @@ class Session:
         return {"jsonrpc": "2.0", "id": ident, "result": result}
 
 
+class ServerParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(3, "启动参数无效或重复，请仅指定一次 --domain personal 或 --domain company\n")
+
+    def print_help(self, file=None):
+        super().print_help(file=sys.stderr)
+
+
 class Once(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         if getattr(namespace, self.dest) is not None:
@@ -110,7 +118,7 @@ class Once(argparse.Action):
 
 def main():
     sys.stderr.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser = ServerParser(allow_abbrev=False)
     parser.add_argument("--domain", choices=["personal", "company"], required=True, action=Once)
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
