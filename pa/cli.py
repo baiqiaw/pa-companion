@@ -2,12 +2,13 @@ import argparse
 import json
 import sys
 
-from . import check, reconcile
+from . import check, history, reconcile
 from .io import Invalid, read_request
 
 
 COMMANDS = {
     "check": (check.check, check.summary),
+    "history": (history.history, history.summary),
     "reconcile": (reconcile.reconcile, reconcile.summary),
 }
 

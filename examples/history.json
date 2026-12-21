@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "domain": "company",
+  "project_id": "P7",
+  "allowed_sources": ["minutes", "handover"],
+  "as_of": "2026-12-20",
+  "query": {"from": "2026-12-15", "to": "2026-12-20", "keyword": "导出"},
+  "records": [
+    {
+      "project_id": "P7", "project_name": "导出", "source": "minutes", "id": "E1",
+      "kind": "commitment", "topic": "导出交付", "date": "2026-12-16",
+      "author": "小林", "quote": "我周三向小许交付导出功能。", "value": "周三"
+    },
+    {
+      "project_id": "P8", "project_name": "导出", "source": "minutes", "id": "E2",
+      "kind": "decision", "topic": "导出格式", "date": "2026-12-17",
+      "author": "小夏", "quote": "导出采用 CSV。", "value": "CSV"
+    }
+  ]
+}
